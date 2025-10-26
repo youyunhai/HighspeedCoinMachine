@@ -13,36 +13,37 @@
 					<!-- 第一行 -->
 					<view class="info-line">
 						<view class="key">姓名：</view>
-						<view class="value-static">{{ userName }}</view>
-						<view class="key">代币：</view>
-						<view class="value-static">{{ coin }}</view>
+						<view class="value-name">{{ cardInfo.userName }}</view>
 					</view>
 
 					<!-- 第二行 -->
 					<view class="info-line">
-						<view class="key">硬币：</view>
-						<view class="value-static">{{ metal }}</view>
+						<view class="key">代币：</view>
+						<view class="value-static">{{ cardInfo.coin }}</view>
 						<view class="key">彩票：</view>
-						<view class="value-static">{{ ticket }}</view>
+						<view class="value-static">{{cardInfo. ticket }}</view>
 					</view>
 
 					<!-- 设备下拉 -->
 					<view class="info-line" @click.stop>
 						<view class="key">设备：</view>
 						<view class="select-box" @click="showDrop=!showDrop">
-							{{ sheBei[sheBeiIndex] }}
+							{{ selectPlayDevices.name }}
 						</view>
 						<view class="drop-list" v-if="showDrop">
-							<view v-for="(s,i) in sheBei" :key="i" class="drop-item"
-								@click="sheBeiIndex=i;showDrop=false">{{ s }}</view>
+							<view v-for="item in playDevices" :key="item.playDevicesId" class="drop-item"
+								@click="selectPlayDevices=item; showDrop=false">
+								{{ item.name }}
+							</view>
 						</view>
 					</view>
 
 					<!-- 投币数 -->
 					<view class="info-line">
 						<view class="key">投币数：</view>
-						<view class="willInputIconNum">{{ willInputIcon }}</view>
-						<button class="start-input-coin-but">开始</button>
+						<input class="willInputIconNum" type="number" v-model.number="willInputIcon"
+							:disabled="counting" placeholder="请输入数量" />
+						<button class="start-input-coin-but" @click="startUseIcon">开始</button>
 					</view>
 
 					<!-- 已投币 -->
@@ -53,25 +54,23 @@
 
 					<!-- 快捷按钮 -->
 					<view class="info-line">
-						<button class="input-coin-but">10</button>
-						<button class="input-coin-but">50</button>
-						<button class="input-coin-but">100</button>
+						<button class="input-coin-but" @click="setCoin(10)">10</button>
+						<button class="input-coin-but" @click="setCoin(50)">50</button>
+						<button class="input-coin-but" @click="setCoin(100)">100</button>
 					</view>
 				</view>
-
-
-
 				<view class="left" v-show="usetype==='icon'">
-
 					<!-- 设备下拉 -->
 					<view class="info-line" @click.stop>
 						<view class="key">设备：</view>
 						<view class="select-box" @click="showDrop=!showDrop">
-							{{ sheBei[sheBeiIndex] }}
+							{{ selectPlayDevices.name }}
 						</view>
 						<view class="drop-list" v-if="showDrop">
-							<view v-for="(s,i) in sheBei" :key="i" class="drop-item"
-								@click="sheBeiIndex=i;showDrop=false">{{ s }}</view>
+							<view v-for="item in playDevices" :key="item.playDevicesId" class="drop-item"
+								@click="selectPlayDevices=item; showDrop=false">
+								{{ item.name }}
+							</view>
 						</view>
 					</view>
 
@@ -88,82 +87,174 @@
 						<view class="value-static">{{ alreadyInputIcon }}</view>
 					</view>
 				</view>
-				<view class="right">
-					<button v-for="i in 10" :key="i" class="my-btn" :class="{active: selectedPs.includes(i)}"
+
+				<!-- <view class="right">
+					<button v-for="i in pButtons" :key="i" class="my-btn" :class="{active: selectedPs.includes(i)}"
 						@click="toggleP(i)">P{{ i }}</button>
 				</view>
+				 -->
+				<view class="right">
+					<view class="p-btn-wrapper" v-for="i in pButtons" :key="i">
+						<button class="my-btn" :class="{active: selectedPs.includes(i)}"
+							@click="toggleP(i)">P{{ i }}</button>
+
+						<!-- 红色小气泡 -->
+						<text v-show="pCoinMap[i]" class="p-coin-tag">{{ pCoinMap[i] }}</text>
+					</view>
+				</view>
+
 			</view>
 		</view>
 	</view>
 </template>
 
 <script>
+	import httpApi from '../../utils/httpApi.js'
+	import MACaddress from '../../utils/macAddress.js'
+
 	export default {
 		data() {
 			return {
 				//接入数据
-				//玩家信息
-				userName: '1号玩家',
-				coin: 7349,
-				metal: 1500,
-				ticket: 8429,
-				// 字节设备号（这里写死，真实场景可换成 this.deviceId）
-				devId: new Uint8Array([0x00, 0x00, 0x00, 0x00, 0x00, 0x01]),
-				//投币
-
-				sheBei: ['疯狂魔鬼城', '摇钱树', '游戏3', '游戏4'],
-
 				//投币方式
-				usetype: 'icon', // card 刷卡,icon 投币
+				usetype: 'card', // card 刷卡,icon 投币
+				//玩家信息
+				cardInfo: {
+					userName: '1号玩家',
+					coin: 7349,
+					ticket: 8429,
+				},
 
+
+				deviceId: '', //投币机ID,通过getStorageSync或mac地址读取
+				//游戏设备
+				playDevices: [{
+						name: '疯狂魔鬼城', //游戏名称
+						playDevicesId: '08002700AEA1', //游戏机ID
+						PNum: 10, //游戏机投币口数量
+					},
+					{
+						name: '摇钱树', //游戏名称
+						playDevicesId: '08002700AEA2', //游戏机ID
+						PNum: 8, //游戏机投币口数量
+					},
+					{
+						name: '游戏3', //游戏名称
+						playDevicesId: '08002700AEA3', //游戏机ID
+						PNum: 3, //游戏机投币口数量
+					},
+				],
+
+				//选中的游戏设备
+				selectPlayDevices: {
+					name: '疯狂魔鬼城', //游戏名称
+					playDevicesId: '08002700AEA1', //游戏机ID
+					PNum: 10, //游戏机投币口数量
+				},
 				//变量
-				willInputIcon: 0, //要投出去的币的数量
+				willInputIcon: 0, //要投出去的币的数量	
 				alreadyInputIcon: 0, //已投币
 
-				sheBeiIndex: 0,
+				//游戏名称下拉选项
 				showDrop: false, // 下拉列表开关
 				selectedPs: [], // 选中的口 例:[1,3,7]
+				pCoinMap: {},
 
 				counting: false, // 是否正在数币
 				tmpCount: 0, // 倒计时剩余币数
 			};
 		},
-		mounted() {
+		computed: {
+			pButtons() {
+				return Array.from({
+					length: this.selectPlayDevices.PNum
+				}, (_, i) => i + 1)
+			}
+		},
+		onShow() {
+			//投币机登录消息 有id用id,没id用mac地址 12位16进制的deviceId
+			this.deviceId = uni.getStorageSync('deviceId')
+			if (!this.deviceId) {
+				this.deviceId = MACaddress.MACaddress()
+				uni.setStorageSync('deviceId', this.deviceId)
+			}
+			console.log(this.deviceId, "this.deviceId")
+			httpApi.sendLog(this.deviceId, 'login', 'login')
+		},
+		onReady() {
 			// 点任意地方收起下拉
 			uni.$on('click', () => (this.showDrop = false));
 		},
-		beforeDestroy() {
+		onUnload() {
 			uni.$off('click');
 		},
 		methods: {
+			//选中的的游戏机上币口
 			toggleP(i) {
+				this.pCoinMap = {};
 				const idx = this.selectedPs.indexOf(i);
 				if (idx > -1) this.selectedPs.splice(idx, 1); // 取消
 				else this.selectedPs.push(i); // 选中
 				this.selectedPs.sort((a, b) => a - b); // 按口序号升序
 				// console.log('当前选中:', this.selectedPs); // 调试用
 			},
-			startUseIcon() {
-				if (this.selectedPs.length === 0) {
-					uni.showToast({
-						title: '请先选择上币口！',
-						icon: 'none'
-					});
-					return;
-				}
-				if (this.counting) return; // 防止重复点击
-				this.startCountDown();
+			//开始按钮，开始数币上币。如果没有选择上币口弹框提示
+			setCoin(n) {
+				if (this.counting) return; // 投币过程中不让改
+				this.willInputIcon = n;
 			},
-			/* 数币 */
+			startUseIcon() {
+				this.pCoinMap = {};
+				if (this.usetype === "icon") {
+					if (this.selectedPs.length === 0) {
+						uni.showToast({
+							title: '请先选择上币口！',
+							icon: 'none'
+						});
+						return;
+					}
+					if (this.counting) return; // 防止重复点击
+					this.startCountDown();
+				} else if (this.usetype === "card") {
+					console.log(this.willInputIcon, this.cardInfo.coin, "this.willInputIcon , this.coin")
+					if (this.selectedPs.length === 0) {
+						uni.showToast({
+							title: '请先选择上币口！',
+							icon: 'none'
+						});
+						return;
+					}
+					if (this.willInputIcon === 0) {
+						uni.showToast({
+							title: '请先选择投币数！',
+							icon: 'none'
+						});
+						return;
+					}
+					if (this.willInputIcon > this.cardInfo.coin) {
+						uni.showToast({
+							title: '账户余额不足！',
+							icon: 'none'
+						});
+						return;
+					}
+					if (this.counting) return; // 防止重复点击
+					this.startCountDown();
+				}
+			},
+			/* 实物投币数币 */
 			startCountDown() {
 				// await 等待数完币的数量
-				this.willInputIcon = Math.floor(Math.random() * 900) + 100; // 100-999 随机
+				if (this.usetype === "coin") {
+					this.willInputIcon = Math.floor(Math.random() * 900) + 100; // 100-999 随机
+				}
 				this.alreadyInputIcon = 0
-				this.Distribute() // 3 秒后分币
+				this.Distribute()
 			},
 
 			/* 分币 */
 			Distribute() {
+				//数字变化过程显示用了setInterval
 				let timer1 = setInterval(() => {
 					let total = this.willInputIcon;
 					let sel = this.selectedPs;
@@ -172,67 +263,92 @@
 					let result = {};
 					sel.forEach((p, idx) => result[p] = avg + (left > idx ? 1 : 0));
 
-
+					this.pCoinMap = result;
 					// 拼 10 通道数组（P1~P10）
 					const pArr = Array.from({
 						length: 10
 					}, (_, i) => result[i + 1] || 0)
-
+					/* 打印每个通道分币结果 */
+					let detail = pArr.map((n, i) => `P${i + 1}:${n}`).join(' ')
+					console.log('总币数：', this.willInputIcon, '分币详情：', detail)
 
 					// 调用封装函数
-					const frame = this.buildCoinDownFrame(total, pArr)
+					let coinOperatedOrderMessage = this.buildCoinDownFrame(this.selectPlayDevices.playDevicesId,
+						total, pArr)
+
 					// 打印/发送
-					const hex = Array.from(frame, b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ')
-					console.log('下发投币报文：', hex)
+					console.log('下发投币报文：', coinOperatedOrderMessage)
+					httpApi.sendLog(this.deviceId, 'Order message for inserting coins into the game machine',
+						coinOperatedOrderMessage)
 					// 本地状态复位
-					this.alreadyInputIcon = this.willInputIcon;
-					this.willInputIcon = 0;
-					this.selectedPs = []
+					if (this.usetype === "icon") {
+						this.alreadyInputIcon = this.willInputIcon;
+						this.willInputIcon = 0;
+						this.selectedPs = []
+					} else if (this.usetype === "card") {
+						this.cardInfo.coin = this.cardInfo.coin - this.willInputIcon; //扣除账户余额
+						//传出信息
+						httpApi.sendLog(this.deviceId, 'resetCardInfo', this.cardInfo)
+						// reset coin //修改账户余额
+						this.alreadyInputIcon = this.willInputIcon;
+						this.willInputIcon = 0;
+						this.selectedPs = []
+
+					}
 					clearInterval(timer1)
 				}, 50)
 			},
-			// --------- 单独封装：组装 10.5.1 投币下行报文 ---------
-			buildCoinDownFrame(total, pArr) {
-				// 4 字节流水号（时间戳后 32 位）
-				const seq = Date.now() % 0x100000000
+			//报文封装:游戏机设备ID,投币总数,游戏机每个上币口的数量
+			buildCoinDownFrame(playdeviceId, total, pArr) {
+				/* ---------- 参数检查 ---------- */
+				if (pArr.length !== 10) throw new Error('pArr 长度必须是 10');
+				if (!Number.isInteger(total) || total < 0) throw new Error('total 必须是正整数');
 
-				if (pArr.length !== 10) throw new Error('pArr 长度必须是 10')
+				/* ---------- 工具：字符串 MAC → 6 字节 Uint8Array ---------- */
+				const macTo6 = (mac = '') => {
+					const hex = mac.replace(/[:-]/g, '').padStart(12, '0').slice(0, 12).toLowerCase();
+					const u8 = new Uint8Array(6); // ← 加这一行
+					for (let i = 0; i < 6; i++) u8[i] = parseInt(hex.substr(i * 2, 2), 16);
+					return u8;
+				};
 
-				// 28 字节数据区： 4 字节 seq + 4 字节 total + 20 字节 P1~P10
-				const data = new Uint8Array(28)
-				let o = 0
+				/* ---------- 28 字节数据区 ---------- */
+				const data = new Uint8Array(28);
+				let o = 0;
+				const seq = Date.now() % 0x100000000; // 4 字节流水号
 
-				/* 1. 4 字节流水号 大端 */
-				data[o++] = (seq >>> 24) & 0xFF
-				data[o++] = (seq >>> 16) & 0xFF
-				data[o++] = (seq >>> 8) & 0xFF
-				data[o++] = seq & 0xFF
+				/* 1. 流水号 大端 */
+				data[o++] = (seq >>> 24) & 0xFF;
+				data[o++] = (seq >>> 16) & 0xFF;
+				data[o++] = (seq >>> 8) & 0xFF;
+				data[o++] = seq & 0xFF;
 
-				/* 2. 4 字节总币数 大端 */
-				data[o++] = (total >>> 24) & 0xFF
-				data[o++] = (total >>> 16) & 0xFF
-				data[o++] = (total >>> 8) & 0xFF
-				data[o++] = total & 0xFF
+				/* 2. 总币数 大端 */
+				data[o++] = (total >>> 24) & 0xFF;
+				data[o++] = (total >>> 16) & 0xFF;
+				data[o++] = (total >>> 8) & 0xFF;
+				data[o++] = total & 0xFF;
 
-				/* 3. 10 个通道，每通道 2 字节，大端 */
+				/* 3. 10 通道 每通道 2 字节 大端 */
 				pArr.forEach(n => {
-					data[o++] = (n >>> 8) & 0xFF
-					data[o++] = n & 0xFF
-				})
+					data[o++] = (n >>> 8) & 0xFF;
+					data[o++] = n & 0xFF;
+				});
 
-				// 整帧
-				const frame = new Uint8Array(1 + 1 + 6 + 1 + 2 + 28 + 1)
-				let i = 0
-				frame[i++] = 0xFA
-				frame[i++] = 0x23
-				this.devId.forEach(b => frame[i++] = b)
-				frame[i++] = 0x31
-				frame[i++] = 0x00 // 数据长度高
-				frame[i++] = 0x1C // 数据长度低（28）
-				data.forEach(b => frame[i++] = b)
-				frame[i++] = 0xFF
+				/* ---------- 整帧组装 ---------- */
+				const frame = new Uint8Array(1 + 1 + 6 + 1 + 2 + 28 + 1);
+				let i = 0;
+				frame[i++] = 0xFA; // 帧头
+				frame[i++] = 0x23; // 版本
+				macTo6(playdeviceId).forEach(b => frame[i++] = b); // 6 字节设备号
+				frame[i++] = 0x31; // 命令字
+				frame[i++] = 0x00; // 数据长度高
+				frame[i++] = 0x1C; // 数据长度低（28）
+				data.forEach(b => frame[i++] = b); // 28 字节数据
+				frame[i++] = 0xFF; // 帧尾
 
-				return frame
+				/* ---------- 返回十六进制字符串 ---------- */
+				return Array.from(frame, b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
 			}
 		}
 	};
@@ -294,6 +410,25 @@
 		background: #DAECEE
 	}
 
+	.p-btn-wrapper {
+		position: relative;
+		width: 15vw;
+		height: 10vh;
+	}
+
+	.p-coin-tag {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		color: #1539c3;
+		font-size: 2vw;
+		line-height: 3.2vw;
+		padding: 0 1vw;
+		border-radius: 1vw;
+		min-width: 3.5vw;
+		text-align: center;
+	}
+
 	.my-btn.active {
 		background: #ff9800;
 		color: #fff;
@@ -323,7 +458,42 @@
 
 	.key {
 		width: 19%;
-		font-size: 2vw
+		font-size: 2vw;
+		flex-shrink: 0;
+		/* 保证不压缩 */
+	}
+
+
+
+	.value-name {
+		font-size: 2vw;
+		flex: 1;
+		/* 占剩余宽度 */
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		/* 默认先省略号 */
+	}
+
+	/* 超长才跑 */
+	.value-name.scroll {
+		display: inline-block;
+		/* 必须行内块才能撑开 */
+		padding-left: 100%;
+		/* 起点在右侧外 */
+		animation: marquee 6s linear infinite;
+		text-overflow: clip;
+		/* 去掉省略号 */
+	}
+
+	@keyframes marquee {
+		0% {
+			transform: translateX(0);
+		}
+
+		100% {
+			transform: translateX(-100%);
+		}
 	}
 
 	.value-static {

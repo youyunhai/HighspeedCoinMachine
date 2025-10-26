@@ -49,6 +49,23 @@
 		border-radius: 1vw;
 		background: #DAECEE
 }
+.p-btn-wrapper[data-v-1cf27b2a] {
+		position: relative;
+		width: 15vw;
+		height: 10vh;
+}
+.p-coin-tag[data-v-1cf27b2a] {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		color: #1539c3;
+		font-size: 2vw;
+		line-height: 3.2vw;
+		padding: 0 1vw;
+		border-radius: 1vw;
+		min-width: 3.5vw;
+		text-align: center;
+}
 .my-btn.active[data-v-1cf27b2a] {
 		background: #ff9800;
 		color: #fff;
@@ -75,7 +92,37 @@
 }
 .key[data-v-1cf27b2a] {
 		width: 19%;
-		font-size: 2vw
+		font-size: 2vw;
+		flex-shrink: 0;
+		/* 保证不压缩 */
+}
+.value-name[data-v-1cf27b2a] {
+		font-size: 2vw;
+		flex: 1;
+		/* 占剩余宽度 */
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		/* 默认先省略号 */
+}
+
+	/* 超长才跑 */
+.value-name.scroll[data-v-1cf27b2a] {
+		display: inline-block;
+		/* 必须行内块才能撑开 */
+		padding-left: 100%;
+		/* 起点在右侧外 */
+		animation: marquee-1cf27b2a 6s linear infinite;
+		text-overflow: clip;
+		/* 去掉省略号 */
+}
+@keyframes marquee-1cf27b2a {
+0% {
+			transform: translateX(0);
+}
+100% {
+			transform: translateX(-100%);
+}
 }
 .value-static[data-v-1cf27b2a] {
 		width: 35%;
